@@ -226,7 +226,9 @@
         {% endif %}
       {% endif %}
       {% if entry.pdf %}
-        {% if entry.pdf contains '://' %}
+        {% if details_page and details_page.publication_pdf_url %}
+          <a href="{{ details_page.publication_pdf_url | relative_url }}" class="btn btn-sm z-depth-0" role="button">PDF</a>
+        {% elsif entry.pdf contains '://' %}
           <a href="{{ entry.pdf }}" class="btn btn-sm z-depth-0" role="button">PDF</a>
         {% else %}
           <a href="{{ entry.pdf | prepend: '/assets/pdf/' | relative_url }}" class="btn btn-sm z-depth-0" role="button">PDF</a>

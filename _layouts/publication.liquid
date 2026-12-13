@@ -15,7 +15,7 @@ layout: default
     </p>
     <div class="d-flex flex-wrap align-items-center mb-2">
       {% if page.publication_pdf_url %}
-        <a class="btn btn-primary btn-sm ml-0" href="{{ page.publication_pdf_url | relative_url }}" download>Download PDF</a>
+        <a class="btn btn-primary btn-sm ml-0" href="{{ page.publication_pdf_url | relative_url }}">View PDF</a>
       {% elsif paper.pdf contains '://' %}
         <a class="btn btn-primary btn-sm ml-0" href="{{ paper.pdf | escape }}">View PDF</a>
       {% elsif paper.full_text %}

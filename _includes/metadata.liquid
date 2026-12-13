@@ -40,10 +40,29 @@
     {{ title }}
   {% endif %}
 </title>
+{% if page.description %}
+  {% assign meta_description = page.description | strip_newlines | strip %}
+{% else %}
+  {% assign meta_description = site.description | strip_newlines | strip %}
+{% endif %}
+{% if page.keywords %}
+  {% assign meta_keywords = page.keywords | strip_newlines | strip %}
+{% elsif site.keywords %}
+  {% assign meta_keywords = site.keywords | strip_newlines | strip %}
+{% endif %}
+{% if page.html_title %}
+  {% assign og_title = page.html_title | strip %}
+{% elsif page.publication %}
+  {% assign og_title = page.title | strip %}
+{% elsif page.title and page.title != 'blank' and page.url != '/' %}
+  {% assign og_title = page.title | strip | append: ' | ' | append: title %}
+{% else %}
+  {% assign og_title = title | strip %}
+{% endif %}
 <meta name="author" content="{{ author_name }}">
-<meta name="description" content="{% if page.description %}{{ page.description }}{% else %}{{ site.description }}{% endif %}">
-{% if page.keywords or site.keywords %}
-  <meta name="keywords" content="{% if page.keywords %}{{ page.keywords }}{% else %}{{ site.keywords }}{% endif %}">
+<meta name="description" content="{{ meta_description | escape }}">
+{% if meta_keywords %}
+  <meta name="keywords" content="{{ meta_keywords | escape }}">
 {% endif %}
 
 {% assign is_blog_post = false %}
@@ -55,22 +74,22 @@
 
 {% if site.serve_og_meta %}
   <!-- OpenGraph -->
-  <meta property="og:site_name" content="{{ title }}">
-  <meta property="og:type" content="{% if is_blog_post %}article{% else %}website{% endif %}">
-  <meta property="og:title" content="{% if page.title %}{{ title }} | {{ page.title }}{% else %}{{ title }}{% endif %}">
-  <meta property="og:url" content="{{ page.url | prepend: site.baseurl | prepend: site.url | remove_first: 'index.html' }}">
-  <meta property="og:description" content="{% if page.description %}{{ page.description }}{% else %}{{ site.description }}{% endif %}">
+  <meta property="og:site_name" content="{{ title | strip | escape }}">
+  <meta property="og:type" content="{% if is_blog_post or page.publication %}article{% else %}website{% endif %}">
+  <meta property="og:title" content="{{ og_title | escape }}">
+  <meta property="og:url" content="{{ page.url | replace: 'index.html', '' | absolute_url }}">
+  <meta property="og:description" content="{{ meta_description | escape }}">
   {% if page.og_image or site.og_image %}
-    <meta property="og:image" content="{% if page.og_image %}{{ page.og_image }}{% else %}{{ site.og_image }}{% endif %}">
+    <meta property="og:image" content="{% if page.og_image %}{{ page.og_image | escape }}{% else %}{{ site.og_image | escape }}{% endif %}">
   {% endif %}
   <meta property="og:locale" content="{{ site.lang }}">
 
   <!-- Twitter card -->
-  <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="{% if page.title %}{{ page.title }}{% else %}{{ title }}{% endif %}">
-  <meta name="twitter:description" content="{% if page.description %}{{ page.description }}{% else %}{{ site.description }}{% endif %}">
+  <meta name="twitter:card" content="{% if page.og_image or site.og_image %}summary_large_image{% else %}summary{% endif %}">
+  <meta name="twitter:title" content="{{ og_title | escape }}">
+  <meta name="twitter:description" content="{{ meta_description | escape }}">
   {% if page.og_image or site.og_image %}
-    <meta name="twitter:image" content="{% if page.og_image %}{{ page.og_image }}{% else %}{{ site.og_image }}{% endif %}">
+    <meta name="twitter:image" content="{% if page.og_image %}{{ page.og_image | escape }}{% else %}{{ site.og_image | escape }}{% endif %}">
   {% endif %}
   {% if site.x_username %}
     <meta name="twitter:site" content="@{{ site.x_username }}">
@@ -228,22 +247,98 @@
     {% endcase %}
   {% endfor %}
 
-  <script type="application/ld+json">
-    {
-        "author":
-        {
-            "@type": "Person",
-            "name": "{{ author_name }}"
-        },
-        "url": "{{ page.url | prepend: site.baseurl | prepend: site.url }}",
-        "@type": "{% if is_blog_post %}BlogPosting{% else %}WebSite{% endif %}",
-        "description": "{% if page.description %}{{ page.description }}{% else if site.description %}{{ site.description }}{% endif %}",
-        "headline": "{% if page.title %}{{ page.title }}{% else %}{{ site.title }}{% endif %}",
-        {% if sameaslinks != blank %}
-        "sameAs": {{ sameaslinks | jsonify }},
-        {% endif %}
-        "name": "{{ author_name }}",
-        "@context": "https://schema.org"
-    }
-  </script>
+  {% if page.publication %}
+    {% assign paper = page.publication %}
+    {% assign journal_downcase = paper.journal | downcase %}
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "ScholarlyArticle",
+        "headline": {{ page.title | strip | jsonify }},
+        "name": {{ page.title | strip | jsonify }},
+        "url": {{ page.url | replace: 'index.html', '' | absolute_url | jsonify }},
+        "author": [
+          {% for author in page.publication_authors %}
+            {
+              "@type": "Person",
+              "name": {{ author | strip | jsonify }}
+            }{% unless forloop.last %},{% endunless %}
+          {% endfor %}
+        ],
+        "datePublished": {{ paper.year | append: '' | jsonify }},
+        "description": {{ meta_description | jsonify }}{% if paper.keywords %},
+        "keywords": {{ paper.keywords | strip | jsonify }}{% endif %}{% if paper.journal and journal_downcase != 'arxiv preprint' %},
+        "isPartOf": {
+          "@type": "Periodical",
+          "name": {{ paper.journal | strip | jsonify }}
+        }{% endif %}{% if paper.doi %},
+        "sameAs": {{ paper.doi | prepend: 'https://doi.org/' | jsonify }},
+        "identifier": {{ paper.doi | prepend: 'https://doi.org/' | jsonify }}{% endif %}{% if page.og_image %},
+        "image": {{ page.og_image | jsonify }}{% endif %}{% if page.publication_pdf_url %},
+        "encoding": {
+          "@type": "MediaObject",
+          "encodingFormat": "application/pdf",
+          "contentUrl": {{ page.publication_pdf_url | absolute_url | jsonify }}
+        }{% endif %}
+      }
+    </script>
+  {% elsif page.url == '/' %}
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": {{ title | strip | jsonify }},
+            "url": {{ '/' | absolute_url | jsonify }},
+            "description": {{ meta_description | jsonify }}
+          },
+          {
+            "@type": "ProfilePage",
+            "url": {{ '/' | absolute_url | jsonify }},
+            "mainEntity": {
+              "@type": "Person",
+              "name": "Fan E",
+              "alternateName": ["E. Fan", "E Fan"],
+              "jobTitle": "Research Associate",
+              "affiliation": {
+                "@type": "Organization",
+                "name": "The Hong Kong Polytechnic University",
+                "url": "https://www.polyu.edu.hk/"
+              },
+              "url": {{ '/' | absolute_url | jsonify }},
+              "image": {{ '/assets/img/portrait.png' | absolute_url | jsonify }},
+              "knowsAbout": [
+                "Computational Fluid Dynamics",
+                "Compressible Reacting Flows",
+                "Detonation",
+                "Shock-Flame Interaction",
+                "Adaptive Mesh Refinement",
+                "AI for CFD"
+              ]{% if sameaslinks != blank %},
+              "sameAs": {{ sameaslinks | jsonify }}{% endif %}
+            }
+          }
+        ]
+      }
+    </script>
+  {% else %}
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "{% if is_blog_post %}BlogPosting{% else %}WebPage{% endif %}",
+        "name": {{ og_title | jsonify }},
+        "headline": {{ og_title | jsonify }},
+        "url": {{ page.url | replace: 'index.html', '' | absolute_url | jsonify }},
+        "description": {{ meta_description | jsonify }},
+        "author": {
+          "@type": "Person",
+          "name": "Fan E",
+          "alternateName": ["E. Fan", "E Fan"],
+          "url": {{ '/' | absolute_url | jsonify }}
+        }{% if sameaslinks != blank %},
+        "sameAs": {{ sameaslinks | jsonify }}{% endif %}
+      }
+    </script>
+  {% endif %}
 {% endif %}

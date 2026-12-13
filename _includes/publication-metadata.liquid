@@ -4,8 +4,12 @@
   <meta name="citation_author" content="{{ author | escape }}">
 {% endfor %}
 <meta name="citation_publication_date" content="{{ paper.year | escape }}">
-{% if paper.journal %}
+{% assign journal_downcase = paper.journal | downcase %}
+{% if paper.journal and journal_downcase != 'arxiv preprint' %}
   <meta name="citation_journal_title" content="{{ paper.journal | escape }}">
+{% endif %}
+{% if paper.arxiv %}
+  <meta name="citation_arxiv_id" content="{{ paper.arxiv | escape }}">
 {% endif %}
 {% if paper.volume %}
   <meta name="citation_volume" content="{{ paper.volume | escape }}">
@@ -23,6 +27,10 @@
 {% if paper.doi %}
   <meta name="citation_doi" content="{{ paper.doi | escape }}">
 {% endif %}
+{% if paper.keywords %}
+  <meta name="citation_keywords" content="{{ paper.keywords | escape }}">
+{% endif %}
+<meta name="citation_abstract_html_url" content="{{ page.url | replace: 'index.html', '' | absolute_url | escape }}">
 {% if page.publication_pdf_url %}
   <meta name="citation_pdf_url" content="{{ page.publication_pdf_url | absolute_url | escape }}">
 {% endif %}

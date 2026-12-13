@@ -29,6 +29,23 @@ module Jekyll
         paper = liquidify(entry)
         directory = "publications/#{entry.key}"
         page = PageWithoutAFile.new(site, site.source, directory, 'index.html')
+
+        description = paper['plain_language_summary'] || paper['abstract']
+        if description
+          description = description.to_s.gsub(/\s+/, ' ').strip
+          description = "#{description[0, 297].rstrip}..." if description.length > 300
+        end
+
+        og_image = nil
+        if paper['preview'] && !paper['preview'].to_s.strip.empty?
+          preview = paper['preview'].to_s.strip
+          og_image = if preview.include?('://')
+                       preview
+                     else
+                       "#{site.config['url']}#{site.config['baseurl']}/assets/img/publication_preview/#{preview}"
+                     end
+        end
+
         page.data.merge!(
           'layout' => 'publication',
           'title' => paper['title'],
@@ -39,6 +56,9 @@ module Jekyll
             author.values_at('first', 'von', 'last', 'jr').compact.reject(&:empty?).join(' ')
           end
         )
+        page.data['description'] = description if description && !description.empty?
+        page.data['keywords'] = paper['keywords'] if paper['keywords'] && !paper['keywords'].to_s.strip.empty?
+        page.data['og_image'] = og_image if og_image
 
         if paper['pdf'] && !paper['pdf'].include?('://')
           source_pdf = site.static_files.find { |file| file.url == "/assets/pdf/#{paper['pdf']}" && file.extname.downcase == '.pdf' }
